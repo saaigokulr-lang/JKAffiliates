@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { createClient } from '@supabase/supabase-js';
 
 export async function POST(req: Request) {
   try {
@@ -12,6 +12,15 @@ export async function POST(req: Request) {
     // Get country from Vercel Edge Headers
     const country = req.headers.get('x-vercel-ip-country') || 'Unknown';
     const userAgent = req.headers.get('user-agent') || 'Unknown';
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json({ error: 'Supabase is not configured' }, { status: 500 });
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
     const { error } = await supabase.from('analytics').insert([
       {
