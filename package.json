@@ -11,13 +11,19 @@
   "dependencies": {
     "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.102.1",
+    "gsap": "^3.14.2",
     "js-cookie": "^3.0.5",
+    "lenis": "^1.3.23",
     "lucide-react": "^1.8.0",
+    "motion": "^12.38.0",
     "next": "16.2.2",
     "papaparse": "^5.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "react-easy-crop": "^5.5.7"
+    "react-easy-crop": "^5.5.7",
+    "react-intersection-observer": "^10.0.3",
+    "wouter": "^3.9.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { Star, ShieldCheck, Check, Info, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
+import { Star, ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 
 interface Product {
@@ -19,10 +19,11 @@ interface Product {
   view_count?: number;
   accessories?: string[];
   is_main_look?: boolean;
+  gif_url?: string | null;
   media_gallery?: { url: string; type: string; order: number; focal_x?: number; focal_y?: number; zoom_level?: number }[];
 }
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({ product, trackingSource = 'storefront' }: { product: Product; trackingSource?: string }) {
   const [isHovered, setIsHovered] = useState(false);
   const [isRevealed, setIsRevealed] = useState(false);
   const [activeMediaIndex, setActiveMediaIndex] = useState(0);
@@ -49,7 +50,7 @@ export default function ProductCard({ product }: { product: Product }) {
           fetch('/api/track', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ productId: product.id, eventType: 'page_view' }),
+            body: JSON.stringify({ productId: product.id, eventType: 'page_view', source: trackingSource }),
           }).catch(console.error);
           
           setHasTrackedView(true);
@@ -62,7 +63,7 @@ export default function ProductCard({ product }: { product: Product }) {
     observer.observe(currentRef);
 
     return () => observer.disconnect();
-  }, [hasTrackedView, product.id]);
+  }, [hasTrackedView, product.id, trackingSource]);
 
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
@@ -86,7 +87,7 @@ export default function ProductCard({ product }: { product: Product }) {
       await fetch('/api/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: product.id, eventType: 'buy_click' }),
+        body: JSON.stringify({ productId: product.id, eventType: 'buy_click', source: trackingSource }),
       });
     } catch (err) {
       console.error(err);
@@ -94,8 +95,45 @@ export default function ProductCard({ product }: { product: Product }) {
     window.open(product.amazon_link, '_blank');
   };
 
-  const hasBundle = product.accessories && product.accessories.length > 0;
+  const hasBundle = Boolean(product.accessories?.length || product.is_main_look);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+
+  // Stable view count — resolved only on the client so SSR and hydration match.
+  // During SSR this is null; after mount it becomes the real count or a stable random fallback.
+  const [displayViewCount, setDisplayViewCount] = useState<number | null>(null);
+  useEffect(() => {
+    setDisplayViewCount(product.view_count ?? (Math.floor(Math.random() * 40) + 10));
+  }, [product.view_count]);
+
+  const getVendorName = (url: string) => {
+    try {
+      const hostname = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+      if (hostname.includes('myntr')) return 'Myntra';
+      if (hostname.includes('myntra')) return 'Myntra';
+      if (hostname.includes('ajio')) return 'Ajio';
+      if (hostname.includes('flipkart')) return 'Flipkart';
+      if (hostname.includes('nykaa')) return 'Nykaa';
+      if (hostname.includes('amzn')) return 'Amazon';
+      if (hostname.includes('amazon')) return 'Amazon';
+      if (hostname.includes('jabong')) return 'Jabong';
+      if (hostname.includes('snapdeal')) return 'Snapdeal';
+      if (hostname.includes('shopclues')) return 'ShopClues';
+      if (hostname.includes('paytmmall')) return 'Paytm Mall';
+      const firstPart = hostname.split('.')[0];
+      return firstPart.charAt(0).toUpperCase() + firstPart.slice(1);
+    } catch {
+      return 'Store';
+    }
+  };
+
+  const sourceLabel = getVendorName(product.amazon_link);
+  const buyButtonLabel = `Buy Now on ${sourceLabel}`;
+
+  const mediaItems = product.media_gallery?.length
+    ? product.media_gallery.sort((a, b) => a.order - b.order)
+    : product.gif_url
+      ? [{ url: product.gif_url, type: /\.(mp4|webm|ogg)$/i.test(product.gif_url) ? 'video' : 'image', order: 0 }]
+      : [];
 
   useEffect(() => {
     setIsTouchDevice(typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
@@ -109,7 +147,7 @@ export default function ProductCard({ product }: { product: Product }) {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => { setIsHovered(false); if (isTouchDevice) setIsRevealed(false); }}
         onClick={() => {
-          if (hasBundle && isTouchDevice && !isRevealed) {
+           if (hasBundle && isTouchDevice && !isRevealed) {
              setIsRevealed(true);
           } else if (hasBundle) {
              window.location.href = `/bundle/${product.id}`;
@@ -151,7 +189,7 @@ export default function ProductCard({ product }: { product: Product }) {
             <div className="absolute top-0 left-0 right-0 h-6 sm:h-8 flex flex-row justify-center items-center gap-1.5 cursor-pointer pt-1">
                <ShoppingBag size={14} className="text-gray-900 drop-shadow-[0_2px_4px_rgba(0,0,0,0.15)]" />
                <span className="font-black text-[10px] sm:text-[11px] uppercase tracking-[0.1em] text-gray-900 drop-shadow-sm leading-none whitespace-nowrap">
-                 Complete Outfit
+                 Complete the Look
                </span>
             </div>
           </div>
@@ -183,7 +221,7 @@ export default function ProductCard({ product }: { product: Product }) {
           }}
           ref={scrollContainerRef}
         >
-          {(product.media_gallery?.length ? product.media_gallery.sort((a, b) => a.order - b.order) : []).map((media, index) => (
+          {mediaItems.map((media, index) => (
             <div key={index} className="w-full h-full flex-shrink-0 snap-center relative overflow-hidden bg-gray-50 flex items-center justify-center">
               {media.type === 'video' || media.url.endsWith('.mp4') ? (
                 <video 
@@ -214,7 +252,7 @@ export default function ProductCard({ product }: { product: Product }) {
               )}
             </div>
           ))}
-          {(!product.media_gallery?.length) && (
+          {(mediaItems.length === 0) && (
             <div className="min-w-full flex-shrink-0 snap-center relative flex items-center justify-center bg-gray-50">
                <div className="text-gray-400">No media available</div>
             </div>
@@ -222,7 +260,7 @@ export default function ProductCard({ product }: { product: Product }) {
         </div>
 
         {/* Navigation Arrows */}
-        {((product.media_gallery?.length ?? 0) > 1) && (
+        {(mediaItems.length > 1) && (
           <>
             <button 
               disabled={activeMediaIndex === 0} 
@@ -237,7 +275,7 @@ export default function ProductCard({ product }: { product: Product }) {
               <ChevronLeft size={20} />
             </button>
             <button 
-              disabled={activeMediaIndex === (product.media_gallery?.length ?? 1) - 1} 
+              disabled={activeMediaIndex === mediaItems.length - 1} 
               onClick={(e) => { 
                 e.stopPropagation(); 
                 if (scrollContainerRef.current) {
@@ -252,9 +290,9 @@ export default function ProductCard({ product }: { product: Product }) {
         )}
 
         {/* Media Pagination Dots */}
-        {((product.media_gallery?.length ?? 0) > 1) && (
+        {(mediaItems.length > 1) && (
           <div className="absolute bottom-3 left-0 w-full flex justify-center gap-1.5 z-20">
-            {product.media_gallery!.map((_, index) => (
+            {mediaItems.map((_, index) => (
               <span 
                 key={index}
                 className={`transition-all duration-300 rounded-full bg-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] ${index === activeMediaIndex ? 'w-4 h-1.5 opacity-100' : 'w-1.5 h-1.5 opacity-60'}`}
@@ -279,7 +317,7 @@ export default function ProductCard({ product }: { product: Product }) {
         
         {/* "Why Buy This" conversion line */}
         {product.description && (
-          <p className="text-xs text-gray-600 italic mb-2 line-clamp-1 border-l-2 border-indigo-200 pl-2">
+          <p className="text-xs text-gray-600 italic mb-2 line-clamp-1 border-l-2 border-gray-200 pl-2">
             "{product.description}"
           </p>
         )}
@@ -316,8 +354,8 @@ export default function ProductCard({ product }: { product: Product }) {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
           </span>
-          <span className="text-[11px] font-medium text-gray-500">
-            {product.view_count || (Math.floor(Math.random() * 40) + 10)} people viewed this today
+          <span className="text-[11px] font-medium text-gray-500" suppressHydrationWarning>
+            {displayViewCount !== null ? `${displayViewCount} people viewed this today` : ''}
           </span>
         </div>
 
@@ -326,7 +364,7 @@ export default function ProductCard({ product }: { product: Product }) {
           onClick={handleBuyClick}
           className="w-full bg-[#FF9900] hover:bg-[#FF8800] text-black font-bold py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all active:scale-95 hover:animate-[pulse_1.5s_cubic-bezier(0.4,0,0.6,1)_infinite] flex items-center justify-center gap-2 mt-auto"
         >
-          Buy Now on Amazon
+          {buyButtonLabel}
         </button>
 
         {/* Price timestamp disclaimer */}

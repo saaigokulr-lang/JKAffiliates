@@ -1,0 +1,118 @@
+.bundleSection {
+  position: relative;
+  padding: 110px 0 120px;
+  font-family: var(--font-jost), 'Jost', 'Geist', sans-serif;
+  font-weight: 300;
+  background-color: #f5efe4;
+  background-image:
+    radial-gradient(circle at 1px 1px, #e8ddd0 1.1px, transparent 1.1px),
+    linear-gradient(45deg, transparent 48%, #e8ddd0 49%, #e8ddd0 51%, transparent 52%);
+  background-size: 18px 18px, 42px 42px;
+  overflow: hidden;
+}
+
+.bundleSection::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(245, 239, 228, 0.08) 0%, rgba(245, 239, 228, 0.28) 100%);
+  z-index: 0;
+}
+
+.bundleSection::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(201, 168, 124, 0.55) 50%, transparent 100%);
+  animation: shimmer 3s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0%, 100% { opacity: 0; transform: translateX(-100%); }
+  50% { opacity: 1; transform: translateX(100%); }
+}
+
+.inner {
+  width: min(1240px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.kicker {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.72rem;
+  font-weight: 300;
+  color: #3d1a47;
+  margin: 0;
+}
+
+.title {
+  text-align: center;
+  margin: 8px 0 32px;
+  font-size: clamp(2.1rem, 4vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-family: var(--font-cormorant-garamond), 'Cormorant Garamond', serif;
+  font-weight: 300;
+  color: #1c1009;
+  text-transform: uppercase;
+}
+
+.groupWrap {
+  margin-top: 34px;
+}
+
+.groupTitle {
+  margin: 0 0 18px;
+  font-size: clamp(1.25rem, 2.3vw, 1.8rem);
+  font-family: var(--font-cormorant-garamond), 'Cormorant Garamond', serif;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  color: #3d1a47;
+}
+
+.bundleGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+}
+
+@media (max-width: 1080px) {
+  .bundleSection {
+    min-height: auto;
+    padding: 100px 0 96px;
+  }
+
+  .bundleGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
+  }
+}
+
+@media (max-width: 760px) {
+  .inner {
+    width: min(1240px, calc(100% - 28px));
+  }
+
+  .title {
+    margin-bottom: 22px;
+  }
+
+  .groupWrap {
+    margin-top: 26px;
+  }
+
+  .groupTitle {
+    margin-bottom: 12px;
+  }
+
+  .bundleGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

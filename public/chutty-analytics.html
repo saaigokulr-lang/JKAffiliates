@@ -1,0 +1,42 @@
+# chutty-analytics.html
+
+<!--
+This is a placeholder for the analytics dashboard. You can add your analytics dashboard code here.
+For a Next.js project, this would typically be a page under /pages/chutty-analytics.js or /app/chutty-analytics/page.tsx.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chutty Ulagam Analytics Dashboard</title>
+  <style>
+    body { font-family: Nunito, sans-serif; background: #FAF5EC; color: #1A1208; }
+    .container { max-width: 900px; margin: 40px auto; background: white; border-radius: 18px; box-shadow: 0 8px 32px rgba(0,0,0,.08); padding: 40px; }
+    h1 { font-size: 2.2rem; margin-bottom: 18px; }
+    .stat { font-size: 1.3rem; margin: 18px 0; }
+    .note { color: #6B5E40; font-size: 1rem; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 Chutty Ulagam Analytics Dashboard</h1>
+    <div class="stat">Total Page Views: <span id="pageViews">—</span></div>
+    <div class="stat">Total Video Clicks: <span id="videoClicks">—</span></div>
+    <div class="stat">Total eBook Clicks: <span id="ebookClicks">—</span></div>
+    <div class="note">(This is a static placeholder. For a real dashboard, connect to Google Analytics, Supabase, or another backend.)</div>
+  </div>
+  <script>
+    // Example: Load stats from localStorage (for demo only)
+    function getStats() {
+      const events = JSON.parse(localStorage.getItem('cu_events') || '[]');
+      const visits = JSON.parse(localStorage.getItem('cu_visits') || '[]');
+      document.getElementById('pageViews').textContent = visits.length;
+      document.getElementById('videoClicks').textContent = events.filter(e => e.type === 'video').length;
+      document.getElementById('ebookClicks').textContent = events.filter(e => e.type === 'ebook').length;
+    }
+    getStats();
+  </script>
+</body>
+</html>

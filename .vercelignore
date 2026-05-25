@@ -1,0 +1,17 @@
+# Anything listed here is excluded from the Vercel upload bundle.
+
+# Legacy Create React App version — not part of the Next.js deploy
+TheLandingPage-legacy
+
+# Scratch + debug artifacts
+.tmp-*
+build-output*.txt
+*.fuse_hidden*
+
+# Local build outputs (Vercel rebuilds these)
+.next
+out
+build
+
+# Docs and old screenshots — keep deploy bundle small
+docs

@@ -54,3 +54,17 @@ CREATE POLICY "Admins can view analytics" ON public.analytics
 insert into storage.buckets (id, name, public) values ('product-gifs', 'product-gifs', true);
 create policy "Admins can upload gifs" on storage.objects for insert to authenticated with check (bucket_id = 'product-gifs');
 create policy "Public can view gifs" on storage.objects for select to public using (bucket_id = 'product-gifs');
+
+create or replace function public.list_public_products()
+returns setof public.products
+language sql
+security definer
+set search_path = public
+as $$
+    select *
+    from public.products
+    where coalesce(is_active, true) = true
+        and coalesce(status, 'published') = 'published';
+$$;
+
+grant execute on function public.list_public_products() to anon, authenticated;

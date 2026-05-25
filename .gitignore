@@ -39,3 +39,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+
+# legacy CRA app — not deployed, don't ship to Vercel
+/TheLandingPage-legacy
+
+# scratch / temp files
+.tmp-*
+build-output*.txt
+*.fuse_hidden*
