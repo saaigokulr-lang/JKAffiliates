@@ -47,5 +47,7 @@ next-env.d.ts
 
 # scratch / temp files
 .tmp-*
+*.tmp
 build-output*.txt
 *.fuse_hidden*
+/app/shop page/
