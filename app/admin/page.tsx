@@ -55,7 +55,7 @@ export default async function AdminLanding() {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) redirect('/admin/login');
+  if (!session) redirect('/login?redirect=/admin');
 
   const { data: profile } = await supabase
     .from('profiles')

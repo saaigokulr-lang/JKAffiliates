@@ -10,7 +10,7 @@ export default async function AdminDashboard() {
   } = await supabase.auth.getSession();
 
   if (!session) {
-    redirect('/admin/login');
+    redirect('/login?redirect=/admin/full');
   }
 
   // Fetch metrics and product list
