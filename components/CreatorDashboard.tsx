@@ -268,6 +268,7 @@ function DashboardProductCard({ b, onRemove }: { b: Bundle; onRemove: (id: strin
 export default function CreatorDashboard({ role }: { role: Role }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
+  const refreshInFlightRef = useRef(false);
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [userId, setUserId] = useState("");
@@ -287,28 +288,35 @@ export default function CreatorDashboard({ role }: { role: Role }) {
   const [toast, setToast] = useState("");
 
   const refresh = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     setLoading(true);
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) { setNeedsAuth(true); setLoading(false); return; }
-    setUserId(auth.user.id);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const user = sessionData.session?.user;
+      if (!user) { setNeedsAuth(true); return; }
+      setUserId(user.id);
 
-    const { data: prof } = await supabase
-      .from("profiles")
-      .select("full_name, brand_name, about, role, email, city, country, creator_status")
-      .eq("id", auth.user.id)
-      .maybeSingle();
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("full_name, brand_name, about, role, email, city, country, creator_status")
+        .eq("id", user.id)
+        .maybeSingle();
 
-    if (!prof?.brand_name) { setNeedsOnboarding(true); setLoading(false); return; }
-    setProfile(prof as Profile);
+      if (!prof?.brand_name) { setNeedsOnboarding(true); return; }
+      setProfile(prof as Profile);
 
-    const { data: rows } = await supabase
-      .from("products")
-      .select("id, name, short_title, category, price, discount_price, amazon_link, media_url, thumbnail_url, media_gallery, is_main_look, accessories, badge, submission_status, submitted_at, is_active")
-      .eq("owner_user_id", auth.user.id)
-      .order("submitted_at", { ascending: false });
+      const { data: rows } = await supabase
+        .from("products")
+        .select("id, name, short_title, category, price, discount_price, amazon_link, media_url, thumbnail_url, media_gallery, is_main_look, accessories, badge, submission_status, submitted_at, is_active")
+        .eq("owner_user_id", user.id)
+        .order("submitted_at", { ascending: false });
 
-    setBundles((rows || []) as Bundle[]);
-    setLoading(false);
+      setBundles((rows || []) as Bundle[]);
+    } finally {
+      setLoading(false);
+      refreshInFlightRef.current = false;
+    }
   }, [supabase]);
 
   useEffect(() => { refresh(); }, [refresh]);

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Cinzel, Cormorant_Garamond, Geist, Geist_Mono, Jost, Montserrat } from "next/font/google";
-import PageSectionTransitions from "@/components/PageSectionTransitions";
-import PersistentMusicPlayer from "@/components/PersistentMusicPlayer";
+import PageSectionTransitions from "../components/PageSectionTransitions";
+import PersistentMusicPlayer from "../components/PersistentMusicPlayer";
 import "./globals.css";
 
 const cinzel = Cinzel({ variable: "--font-cinzel", subsets: ["latin"], weight: ["700"] });
