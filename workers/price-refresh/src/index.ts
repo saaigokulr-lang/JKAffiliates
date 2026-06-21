@@ -1,33 +1,23 @@
 /**
  * JK Affiliates — price/rating refresh worker.
- *
- * Run order for each product:
- *   1. resolve the (short) affiliate link to the real product URL
- *   2. fetch the page HTML (direct, or via ScraperAPI for tough sites)
- *   3. extract price / rating / reviews / stock
- *   4. write back to Supabase + log a price_history row
- *
- * Throttling keeps us inside free limits:
- *   - each product is only re-checked once it's "stale" (per-platform age)
- *   - a hard cap on products per run and on paid ScraperAPI calls per run
  */
 import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
-import { detectPlatform, resolveFinalUrl, type Platform } from './platform.js';
-import { fetchPage } from './fetchPage.js';
-import { extract } from './extract.js';
+import { detectPlatform, resolveFinalUrl, extractAsin, type Platform } from './platform.js';
+import { fetchPage, fetchAmazonStructured } from './fetchPage.js';
+import { extract, extractAmazonStructured } from './extract.js';
 import type { ScrapeResult } from './parse.js';
 
-// ---- Config (override via env / GitHub secrets) -------------------------------
 const SUPABASE_URL = required('SUPABASE_URL');
 const SUPABASE_SERVICE_ROLE_KEY = required('SUPABASE_SERVICE_ROLE_KEY');
 const SCRAPER_API_KEY = process.env.SCRAPER_API_KEY || '';
 
 const AMAZON_MIN_AGE_HOURS = num('AMAZON_MIN_AGE_HOURS', 60);
 const OTHER_MIN_AGE_HOURS = num('OTHER_MIN_AGE_HOURS', 20);
+const FAIL_RETRY_HOURS = num('FAIL_RETRY_HOURS', 6);
 const MAX_PER_RUN = num('MAX_PER_RUN', 20);
 const MAX_SCRAPER_CALLS = num('MAX_SCRAPER_CALLS', 25);
-const REQUEST_DELAY_MS = num('REQUEST_DELAY_MS', 4000);
+const REQUEST_DELAY_MS = num('REQUEST_DELAY_MS', 1500);
 const DRY_RUN = process.argv.includes('--dry-run');
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -43,6 +33,7 @@ interface ProductRow {
   rating: number | null;
   review_count: number | null;
   price_checked_at: string | null;
+  last_check_status: string | null;
 }
 
 function required(key: string): string {
@@ -69,7 +60,7 @@ async function main() {
 
   const { data, error } = await supabase
     .from('products')
-    .select('id, amazon_link, source_platform, price, price_anchor, rating, review_count, price_checked_at')
+    .select('id, amazon_link, source_platform, price, price_anchor, rating, review_count, price_checked_at, last_check_status')
     .eq('is_active', true)
     .order('price_checked_at', { ascending: true, nullsFirst: true });
 
@@ -90,35 +81,50 @@ async function main() {
     if (!p.amazon_link) continue;
 
     const platform = (p.source_platform as Platform) || detectPlatform(p.amazon_link);
-    const minAge = platform === 'amazon' ? AMAZON_MIN_AGE_HOURS : OTHER_MIN_AGE_HOURS;
-    if (hoursSince(p.price_checked_at) < minAge) continue; // still fresh — skip
+    const baseAge = platform === 'amazon' ? AMAZON_MIN_AGE_HOURS : OTHER_MIN_AGE_HOURS;
+    const minAge = p.last_check_status === 'ok' ? baseAge : Math.min(baseAge, FAIL_RETRY_HOURS);
+    if (hoursSince(p.price_checked_at) < minAge) continue;
 
     processed++;
     const label = `[${platform}] ${p.id.slice(0, 8)}`;
 
     try {
       const finalUrl = await resolveFinalUrl(p.amazon_link);
-
-      // Decide whether this fetch may spend a paid ScraperAPI credit.
-      // Amazon needs it most; others try free first.
       const scraperBudgetLeft = scraperCalls < MAX_SCRAPER_CALLS && !!SCRAPER_API_KEY;
-      let useScraper = platform === 'amazon' && scraperBudgetLeft;
+      let result: ScrapeResult | null = null;
 
-      let { html, usedScraper } = await fetchPage(finalUrl, {
-        scraperApiKey: SCRAPER_API_KEY,
-        useScraper,
-        render: false,
-      });
-      if (usedScraper) scraperCalls++;
+      // Amazon: structured endpoint first (real buy-box price as JSON).
+      if (platform === 'amazon' && scraperBudgetLeft) {
+        const asin = extractAsin(finalUrl);
+        if (asin) {
+          const json = await fetchAmazonStructured(asin, SCRAPER_API_KEY);
+          scraperCalls++;
+          if (json) {
+            const r = extractAmazonStructured(json);
+            if (r.price != null) result = r;
+          }
+        }
+      }
 
-      let result: ScrapeResult | null = html ? extract(html, platform) : null;
+      // Everything else (and Amazon fallback): fetch the page HTML.
+      let usedScraper = false;
+      if (!result || result.price == null) {
+        const first = await fetchPage(finalUrl, {
+          scraperApiKey: SCRAPER_API_KEY,
+          useScraper: platform === 'amazon' && scraperBudgetLeft,
+          render: false,
+        });
+        usedScraper = first.usedScraper;
+        if (first.usedScraper) scraperCalls++;
+        if (first.html) result = extract(first.html, platform);
+      }
 
-      // If free fetch found no price and we still have scraper budget, retry via ScraperAPI.
+      // Retry once via ScraperAPI (rendered) if still no price.
       if ((!result || result.price == null) && !usedScraper && scraperBudgetLeft) {
         const retry = await fetchPage(finalUrl, {
           scraperApiKey: SCRAPER_API_KEY,
           useScraper: true,
-          render: platform !== 'amazon', // JS-render for non-amazon sites
+          render: platform !== 'amazon',
         });
         if (retry.usedScraper) scraperCalls++;
         if (retry.html) result = extract(retry.html, platform);
@@ -148,29 +154,20 @@ async function main() {
     await sleep(REQUEST_DELAY_MS);
   }
 
-  console.log(
-    `\nDone. processed=${processed} ok=${ok} failed=${failed} scraperCalls=${scraperCalls}/${MAX_SCRAPER_CALLS}\n`,
-  );
+  console.log(`\nDone. processed=${processed} ok=${ok} failed=${failed} scraperCalls=${scraperCalls}/${MAX_SCRAPER_CALLS}\n`);
 }
 
-/** Update the product row, and log history on success. Respects --dry-run. */
 async function writeBack(p: ProductRow, result: ScrapeResult | null, status: string) {
   const now = new Date().toISOString();
-
-  const update: Record<string, unknown> = {
-    price_checked_at: now,
-    last_check_status: status,
-  };
+  const update: Record<string, unknown> = { price_checked_at: now, last_check_status: status };
 
   if (result && result.price != null) {
     update.price = result.price;
-    if (result.mrp != null && result.mrp > result.price) {
-      update.price_anchor = result.mrp;
-    }
+    if (result.mrp != null && result.mrp > result.price) update.price_anchor = result.mrp;
     if (result.rating != null) update.rating = result.rating;
     if (result.reviewCount != null) {
-      update.review_count = result.reviewCount;       // canonical integer column
-      update.reviews_count = String(result.reviewCount); // legacy text column kept in sync
+      update.review_count = result.reviewCount;
+      update.reviews_count = String(result.reviewCount);
     }
     update.in_stock = result.inStock;
   }
