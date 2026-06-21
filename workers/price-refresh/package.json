@@ -1,0 +1,25 @@
+{
+  "name": "jk-price-refresh",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scheduled worker that fetches real price/rating data for JK Affiliates products and updates Supabase.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "dry-run": "tsx src/index.ts --dry-run",
+    "test:parse": "tsx src/parse.test.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.0"
+  }
+}
