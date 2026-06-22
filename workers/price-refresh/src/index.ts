@@ -74,6 +74,7 @@ async function main() {
   let processed = 0;
   let scraperCalls = 0;
   let ok = 0;
+  let unavailable = 0;
   let failed = 0;
 
   for (const p of products) {
@@ -92,23 +93,26 @@ async function main() {
       const finalUrl = await resolveFinalUrl(p.amazon_link);
       const scraperBudgetLeft = scraperCalls < MAX_SCRAPER_CALLS && !!SCRAPER_API_KEY;
       let result: ScrapeResult | null = null;
+      let amazonStructuredAnswered = false;
 
-      // Amazon: structured endpoint first (real buy-box price as JSON).
+      // Amazon: structured endpoint is the source of truth. If it answers we
+      // trust it completely (price if in stock, "unavailable" if not) and do
+      // NOT fall back to HTML — that HTML fallback was fabricating the ₹500.
       if (platform === 'amazon' && scraperBudgetLeft) {
         const asin = extractAsin(finalUrl);
         if (asin) {
           const json = await fetchAmazonStructured(asin, SCRAPER_API_KEY);
           scraperCalls++;
-          if (json) {
-            const r = extractAmazonStructured(json);
-            if (r.price != null) result = r;
+          if (json && Object.keys(json).length > 0) {
+            result = extractAmazonStructured(json);
+            amazonStructuredAnswered = true;
           }
         }
       }
 
-      // Everything else (and Amazon fallback): fetch the page HTML.
+      // HTML path: for non-amazon always; for amazon only if structured did NOT answer.
       let usedScraper = false;
-      if (!result || result.price == null) {
+      if (!amazonStructuredAnswered && (!result || result.price == null)) {
         const first = await fetchPage(finalUrl, {
           scraperApiKey: SCRAPER_API_KEY,
           useScraper: platform === 'amazon' && scraperBudgetLeft,
@@ -119,8 +123,8 @@ async function main() {
         if (first.html) result = extract(first.html, platform);
       }
 
-      // Retry once via ScraperAPI (rendered) if still no price.
-      if ((!result || result.price == null) && !usedScraper && scraperBudgetLeft) {
+      // Retry once via ScraperAPI (rendered) for non-amazon sites that need JS.
+      if (!amazonStructuredAnswered && (!result || result.price == null) && !usedScraper && scraperBudgetLeft) {
         const retry = await fetchPage(finalUrl, {
           scraperApiKey: SCRAPER_API_KEY,
           useScraper: true,
@@ -130,20 +134,29 @@ async function main() {
         if (retry.html) result = extract(retry.html, platform);
       }
 
-      if (!result || result.price == null) {
+      const hasPrice = !!result && result.price != null;
+      const hasAnyData = !!result && (result.price != null || result.rating != null);
+
+      if (hasPrice) {
+        const status = result!.inStock ? 'ok' : 'unavailable';
+        if (status === 'ok') ok++;
+        else unavailable++;
+        console.log(
+          `${label}  ✓ ₹${result!.price}` +
+            (result!.mrp ? ` (mrp ₹${result!.mrp})` : '') +
+            (result!.rating != null ? ` · ${result!.rating}★` : '') +
+            (result!.reviewCount != null ? ` · ${result!.reviewCount} reviews` : '') +
+            (result!.inStock ? '' : ' · OUT OF STOCK'),
+        );
+        await writeBack(p, result!, status);
+      } else if (amazonStructuredAnswered && hasAnyData) {
+        unavailable++;
+        console.log(`${label}  ⊘ unavailable (no price on Amazon)` + (result!.rating != null ? ` · ${result!.rating}★` : ''));
+        await writeBack(p, result!, 'unavailable');
+      } else {
         failed++;
         console.log(`${label}  ✗ no price found`);
         await writeBack(p, null, 'failed');
-      } else {
-        ok++;
-        console.log(
-          `${label}  ✓ ₹${result.price}` +
-            (result.mrp ? ` (mrp ₹${result.mrp})` : '') +
-            (result.rating != null ? ` · ${result.rating}★` : '') +
-            (result.reviewCount != null ? ` · ${result.reviewCount} reviews` : '') +
-            (result.inStock ? '' : ' · OUT OF STOCK'),
-        );
-        await writeBack(p, result, result.inStock ? 'ok' : 'unavailable');
       }
     } catch (e) {
       failed++;
@@ -154,22 +167,24 @@ async function main() {
     await sleep(REQUEST_DELAY_MS);
   }
 
-  console.log(`\nDone. processed=${processed} ok=${ok} failed=${failed} scraperCalls=${scraperCalls}/${MAX_SCRAPER_CALLS}\n`);
+  console.log(`\nDone. processed=${processed} ok=${ok} unavailable=${unavailable} failed=${failed} scraperCalls=${scraperCalls}/${MAX_SCRAPER_CALLS}\n`);
 }
 
 async function writeBack(p: ProductRow, result: ScrapeResult | null, status: string) {
   const now = new Date().toISOString();
   const update: Record<string, unknown> = { price_checked_at: now, last_check_status: status };
 
-  if (result && result.price != null) {
-    update.price = result.price;
-    if (result.mrp != null && result.mrp > result.price) update.price_anchor = result.mrp;
+  if (result) {
+    update.in_stock = result.inStock;
     if (result.rating != null) update.rating = result.rating;
     if (result.reviewCount != null) {
       update.review_count = result.reviewCount;
       update.reviews_count = String(result.reviewCount);
     }
-    update.in_stock = result.inStock;
+    if (result.price != null) {
+      update.price = result.price;
+      if (result.mrp != null && result.mrp > result.price) update.price_anchor = result.mrp;
+    }
   }
 
   if (DRY_RUN) {
