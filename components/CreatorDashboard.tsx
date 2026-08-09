@@ -469,6 +469,11 @@ export default function CreatorDashboard({ role }: { role: Role }) {
             // Close any open add/manage drawers when navigating
             if (id !== "bundles" && id !== "items") setShowAdd(false);
           }}
+          onAddBundle={() => {
+            setActiveTab("bundles");
+            setAddMode("bundle");
+            setShowAdd(true);
+          }}
         />
       </div>
       <style jsx global>{`

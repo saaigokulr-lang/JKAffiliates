@@ -12,6 +12,7 @@ const featuredBundles = [
   {
     gender: 'Women' as const,
     bundleName: 'Dark Luxe Night Out',
+    href: '/bundle/dark-luxe-night-out',
     price: '₹4,999',
     ctaLabel: 'GET THE LOOK',
     items: [
@@ -40,6 +41,7 @@ const featuredBundles = [
   {
     gender: 'Women' as const,
     bundleName: 'Traditional Saree Glam',
+    href: '/bundle/traditional-saree-glam',
     ctaLabel: 'GET THE LOOK',
     items: [
       { name: 'Saree Drape', image: '/bundles/bundle 3/mainposesaree.jpg', category: 'DRESS' as const },
@@ -51,6 +53,7 @@ const featuredBundles = [
       {
         gender: 'Men' as const,
         bundleName: 'Biker Outfit Vibe',
+        href: '/bundle/biker-outfit-vibe',
         ctaLabel: 'GET THE LOOK',
         items: [
           { name: 'Main Look', image: '/bundles/bundle 4/main look.jpg', category: 'DRESS' as const },
@@ -63,6 +66,7 @@ const featuredBundles = [
       {
         gender: 'Men' as const,
         bundleName: 'Glow & Go Night Out',
+        href: '/bundle/glow-go-night-out',
         ctaLabel: 'GET THE LOOK',
         items: [
           { name: 'Silk Maxi', image: '/legacy-hero/main%20pose.png', category: 'DRESS' as const },
@@ -71,6 +75,10 @@ const featuredBundles = [
         ],
       },
 ];
+
+function bundleHref(bundleName: string) {
+  return `/bundles?look=${encodeURIComponent(bundleName.toLowerCase().trim().replace(/[\u2018\u2019']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))}`;
+}
 
 const recommendedProducts = [
   { name: 'Ruched Mini Dress', price: '₹3,499', img: '/legacy-hero/main%20pose.png', tag: 'Bestseller', source: 'Myntra' },
@@ -470,6 +478,7 @@ export default function LegacyLanding() {
               gender={bundle.gender}
               bundleName={bundle.bundleName}
               ctaLabel={bundle.ctaLabel}
+              href={bundle.href || bundleHref(bundle.bundleName)}
               items={bundle.items}
             />
           ))}

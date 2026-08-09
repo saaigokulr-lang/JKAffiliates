@@ -89,12 +89,18 @@ export default function DashboardSidebar({
   storefrontHref,
   active: activeProp,
   onSelect,
+  onAddBundle,
 }: {
   role: "designer" | "affiliate";
   brandName?: string | null;
   storefrontHref?: string;
   active?: string;
   onSelect?: (id: string) => void;
+  /**
+   * Opens the add-bundle form. Without it the CTA can only navigate to the
+   * bundles section, which reads as a dead button when you are already there.
+   */
+  onAddBundle?: () => void;
 }) {
   const [internalActive, setInternalActive] = useState<string>(SECTIONS[0].id);
   const isControlled = typeof activeProp === "string" && typeof onSelect === "function";
@@ -133,6 +139,12 @@ export default function DashboardSidebar({
         setInternalActive(id);
       }
     }
+  };
+
+  /** Opens the form when the host wired it up; otherwise just navigates. */
+  const handleAddBundle = () => {
+    if (onAddBundle) onAddBundle();
+    else handleClick("bundles");
   };
 
   return (
@@ -268,7 +280,7 @@ export default function DashboardSidebar({
               View public store →
             </Link>
           )}
-          <button type="button" className="jk-sb-cta-ghost" onClick={() => handleClick("bundles")}>
+          <button type="button" className="jk-sb-cta-ghost" onClick={handleAddBundle}>
             + Add bundle
           </button>
         </div>
@@ -440,7 +452,7 @@ export default function DashboardSidebar({
         <button
           type="button"
           className="jk-sb-mini-cta-ghost"
-          onClick={() => handleClick("bundles")}
+          onClick={handleAddBundle}
           aria-label="Add bundle"
         >
           {Icon.plus}

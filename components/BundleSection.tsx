@@ -1,6 +1,10 @@
 import BundleWallet from './BundleWallet';
 import styles from './BundleSection.module.css';
 
+function bundleHref(bundleName: string) {
+  return `/bundles?look=${encodeURIComponent(bundleName.toLowerCase().trim().replace(/[\u2018\u2019']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))}`;
+}
+
 const womenBundles = [
   {
     bundleName: 'Chic Dress',
@@ -80,6 +84,7 @@ export default function BundleSection() {
                 gender="Women"
                 bundleName={bundle.bundleName}
                 ctaLabel={bundle.ctaLabel}
+                href={bundleHref(bundle.bundleName)}
                 items={[...bundle.items] as [
                   (typeof bundle.items)[number],
                   (typeof bundle.items)[number],
@@ -99,6 +104,7 @@ export default function BundleSection() {
                 gender="Men"
                 bundleName={bundle.bundleName}
                 ctaLabel={bundle.ctaLabel}
+                href={bundleHref(bundle.bundleName)}
                 items={[...bundle.items] as [
                   (typeof bundle.items)[number],
                   (typeof bundle.items)[number],

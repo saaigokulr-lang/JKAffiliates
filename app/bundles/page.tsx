@@ -24,6 +24,15 @@ type Bundle = {
   fan_images: string[];
 };
 
+function slugify(value: string | null | undefined): string {
+  return (value || '')
+    .toLowerCase()
+    .trim()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function parseGallery(raw: unknown): MediaItem[] {
   if (Array.isArray(raw)) return raw;
   if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return []; } }
@@ -36,7 +45,9 @@ function firstImage(b: { media_gallery: MediaItem[] | null; thumbnail_url: strin
   return sorted[0]?.url || b.thumbnail_url || b.media_url || null;
 }
 
-export default async function BundlesPage() {
+export default async function BundlesPage({ searchParams }: { searchParams?: Promise<{ look?: string }> }) {
+  const resolvedSearchParams = await searchParams;
+  const look = slugify(resolvedSearchParams?.look);
   const supabase = await createClient();
 
   const { data: allRaw } = await supabase
@@ -101,6 +112,10 @@ export default async function BundlesPage() {
     };
   });
 
+  const filteredItems = look
+    ? items.filter((b) => slugify(b.short_title || b.name) === look)
+    : items;
+
   // Fan card rotations for 1, 2, 3 images
   const FAN_CONFIGS: Record<number, Array<{ rotate: string; translateX: string; translateY: string; zIndex: number }>> = {
     1: [{ rotate: '0deg', translateX: '0px', translateY: '0px', zIndex: 3 }],
@@ -155,11 +170,17 @@ export default async function BundlesPage() {
           </p>
         </div>
 
-        {items.length === 0 ? (
+        {filteredItems.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '80px 20px', background: '#fff', borderRadius: 16, border: '1px dashed #ddd' }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>🎴</div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, color: '#333', margin: '0 0 8px' }}>No bundles live yet.</h3>
-            <p style={{ fontSize: 13, color: '#888', margin: 0 }}>Bundles appear once a designer submits and gets approved.</p>
+            <h3 style={{ fontSize: 18, fontWeight: 700, color: '#333', margin: '0 0 8px' }}>
+              {look ? 'Bundle not found.' : 'No bundles live yet.'}
+            </h3>
+            <p style={{ fontSize: 13, color: '#888', margin: 0 }}>
+              {look
+                ? 'That look key does not match a published bundle yet.'
+                : 'Bundles appear once a designer submits and gets approved.'}
+            </p>
           </div>
         ) : (
           <div style={{
@@ -169,7 +190,7 @@ export default async function BundlesPage() {
           }}
             className="sm:!grid-cols-3 lg:!grid-cols-4"
           >
-            {items.map((b) => {
+            {filteredItems.map((b) => {
               const fanCount = Math.min(b.fan_images.length, 3) as 1 | 2 | 3;
               const fanCfg = FAN_CONFIGS[fanCount] || FAN_CONFIGS[1];
               const price = b.discount_price != null ? b.discount_price : b.price;

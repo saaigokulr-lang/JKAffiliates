@@ -1,6 +1,7 @@
 'use client';
 
 import { type KeyboardEvent, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import styles from './BundleWallet.module.css';
 
@@ -15,12 +16,14 @@ type BundleWalletProps = {
   bundleName: string;
   price?: string;
   ctaLabel?: string;
+  href?: string;
   items: BundleItem[];
 };
 
-export default function BundleWallet({ gender, bundleName, price, ctaLabel = 'GET THE LOOK', items }: BundleWalletProps) {
+export default function BundleWallet({ gender, bundleName, price, ctaLabel = 'GET THE LOOK', href, items }: BundleWalletProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeCard, setActiveCard] = useState<'dress' | 'footwear' | 'accessories' | 'extra' | 'fifth' | null>(null);
+  const router = useRouter();
   const genderWalletClass = gender === 'Women' ? styles.womenWallet : styles.menWallet;
 
   const activeWalletClass =
@@ -209,7 +212,11 @@ export default function BundleWallet({ gender, bundleName, price, ctaLabel = 'GE
             <div className={styles.bundleLabel} style={{ color: '#111' }}>{gender} Bundle</div>
             <div className={styles.bundleName} style={{ color: '#111' }}>{bundleName}</div>
             {price ? <div className={styles.bundlePrice}>{price}</div> : null}
-            <button className={styles.buyBundleBtn} type="button">
+            <button
+              className={styles.buyBundleBtn}
+              type="button"
+              onClick={() => router.push(href || '/bundles')}
+            >
               {ctaLabel}
             </button>
           </div>

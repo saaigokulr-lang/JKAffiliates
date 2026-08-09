@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 const fs = require("fs");
 let content = fs.readFileSync("c:\\Users\\neha2\\AppData\\Roaming\\Code\\User\\workspaceStorage\\ce6e58ffc29085ed18876a73926d14d2\\GitHub.copilot-chat\\chat-session-resources\\05b13adb-6d12-44ae-9730-bd7b6f2074ba\\call_MHxleFJscHhBdTVqV0xaYUxEbUM__vscode-1775727386153\\content.txt", "utf8");
 
@@ -15,7 +16,7 @@ const stateInject = `
     const cat = product.category || "Uncategorized";
     if (!acc[cat]) acc[cat] = [];
     acc[cat].push(product);
-    return acc;
+    return ac``c;
   }, {});
 
   const toggleCategory = (cat: string) => {
