@@ -412,18 +412,6 @@ export default function LegacyLanding() {
         </div>
       </section>
 
-      <section className="legacy-platform-band">
-        <div className="legacy-platform-row">
-          <span className="overline uppercase tracking-[0.3em] text-white/70">Products sourced from</span>
-          {['Nykaa', 'Myntra', 'Flipkart', 'Amazon', 'Ajio', 'Meesho'].map((platform) => (
-            <span key={platform} className="legacy-platform-pill">
-              {platform}
-            </span>
-          ))}
-          <span className="legacy-platform-pill legacy-platform-pill-muted">& 12 more</span>
-        </div>
-      </section>
-
       <section className="legacy-how-it-works">
         <div className="legacy-section-header">
           <div className="overline text-[#6B6B6B]">— The JK Way</div>
@@ -543,8 +531,8 @@ export default function LegacyLanding() {
         <div className="legacy-editorial-content">
           <div className="overline text-[#6B6B6B]">— The JK Philosophy</div>
           <blockquote className="legacy-quote">
-            "You shouldn't need ten browser tabs to get dressed. The best outfit is the one that's already waiting for you —
-            <span className="italic"> complete, curated, and just your size."</span>
+            &ldquo;You shouldn&rsquo;t need ten browser tabs to get dressed. The best outfit is the one that&rsquo;s already waiting for you —
+            <span className="italic"> complete, curated, and just your size.&rdquo;</span>
           </blockquote>
           <div className="overline text-[#6B6B6B]">— Jaya K. · Founder & Creative Director, JK Affiliates</div>
         </div>

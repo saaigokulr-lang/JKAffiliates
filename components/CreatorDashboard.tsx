@@ -7,7 +7,9 @@ import Link from "next/link";
 import JKStyles from "./JKStyles";
 import AddBundleForm from "./AddBundleForm";
 import BundleManagerPanel from "./BundleManagerPanel";
-import DashboardSettingsPanel from "./DashboardSettingsPanel";
+import BrandingSettingsForm from "./BrandingSettingsForm";
+import AccountSecurityPanel from "./AccountSecurityPanel";
+import MobileVerification from "./MobileVerification";
 import DashboardSidebar from "./DashboardSidebar";
 import BundleCardLook from "./BundleCardLook";
 
@@ -58,6 +60,8 @@ type Profile = {
   email: string | null;
   city: string | null;
   country: string | null;
+  phone: string | null;
+  verified_phone: string | null;
   creator_status: "pending" | "approved" | "rejected" | null;
 };
 
@@ -284,7 +288,9 @@ export default function CreatorDashboard({ role }: { role: Role }) {
   const [activeTab, setActiveTab] = useState<string>("bundles");
   // The shape of the Add toggle: "item" = single product, "bundle" = main + accessories
   const [addMode, setAddMode] = useState<"item" | "bundle">("item");
-  const [showSettings, setShowSettings] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneToast, setPhoneToast] = useState("");
   const [toast, setToast] = useState("");
 
   const refresh = useCallback(async () => {
@@ -297,14 +303,31 @@ export default function CreatorDashboard({ role }: { role: Role }) {
       if (!user) { setNeedsAuth(true); return; }
       setUserId(user.id);
 
-      const { data: prof } = await supabase
+      // verified_phone/phone_verified_at ship in a migration that may not be
+      // applied to every environment yet — a missing column would fail this
+      // whole query and wrongly bounce an existing user back to onboarding.
+      // Fall back to the older column set so the dashboard still loads;
+      // verified_phone just reads as null until the migration is applied.
+      let { data: prof, error: profErr } = await supabase
         .from("profiles")
-        .select("full_name, brand_name, about, role, email, city, country, creator_status")
+        .select("full_name, brand_name, about, role, email, city, country, phone, verified_phone, creator_status")
         .eq("id", user.id)
         .maybeSingle();
 
+      if (profErr) {
+        const fallback = await supabase
+          .from("profiles")
+          .select("full_name, brand_name, about, role, email, city, country, phone, creator_status")
+          .eq("id", user.id)
+          .maybeSingle();
+        prof = fallback.data ? { ...fallback.data, verified_phone: null } : fallback.data;
+        profErr = fallback.error;
+      }
+
+      if (profErr) { setToast("Couldn't load your profile: " + profErr.message); return; }
       if (!prof?.brand_name) { setNeedsOnboarding(true); return; }
       setProfile(prof as Profile);
+      setPhone((prof as Profile).phone || "");
 
       const { data: rows } = await supabase
         .from("products")
@@ -358,6 +381,14 @@ export default function CreatorDashboard({ role }: { role: Role }) {
     refresh();
   };
 
+  const handleSavePhone = async () => {
+    setPhoneBusy(true);
+    const { error } = await supabase.from("profiles").update({ phone: phone.trim(), updated_at: new Date().toISOString() }).eq("id", userId);
+    setPhoneBusy(false);
+    setPhoneToast(error ? error.message : "Phone number saved ✓");
+    setTimeout(() => setPhoneToast(""), 3000);
+  };
+
   if (needsAuth) return (
     <main className="jk-root">
       <JKStyles />
@@ -389,16 +420,8 @@ export default function CreatorDashboard({ role }: { role: Role }) {
   const displayName = profile?.brand_name || profile?.full_name || "";
 
   return (
-    <main className="jk-root">
+    <main className="jk-root jk-dash-dark">
       <JKStyles />
-
-      {showSettings && (
-        <DashboardSettingsPanel
-          userId={userId}
-          brandName={displayName}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
 
       <nav className="jk-dash-topnav" style={{
         position: "sticky", top: 0, zIndex: 100,
@@ -411,29 +434,34 @@ export default function CreatorDashboard({ role }: { role: Role }) {
         gap: 16, flexWrap: "wrap",
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", rowGap: 6 }}>
-          <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontWeight: 700, fontSize: 20, color: "var(--ink)", lineHeight: 1 }}>JK</span>
-            <span className="jk-eyebrow" style={{ opacity: 0.5 }}>Affiliates</span>
+          <Link href="/" style={{ textDecoration: "none", display: "flex", alignItems: "baseline", gap: 8 }}>
+            <span style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 22, color: "var(--ink)" }}>JK</span>
+            <span style={{ fontSize: 10, letterSpacing: "0.22em", textTransform: "uppercase", color: "var(--stone)" }}>Affiliates</span>
           </Link>
           <span style={{ width: 1, height: 22, background: "var(--mist)" }} />
           <div style={{ display: "flex", flexDirection: "column", gap: 4, lineHeight: 1.1 }}>
             <span style={{ fontFamily: "var(--serif)", fontStyle: "italic", fontSize: 17, color: "var(--ink)", lineHeight: 1.15 }}>
               {displayName}
             </span>
-            <span className="jk-eyebrow" style={{ opacity: 0.55, fontSize: 9 }}>
+            <span className="jk-eyebrow" style={{ color: "var(--ink)", opacity: 0.75, fontSize: 9 }}>
               {role === "designer" ? "Designer dashboard" : "Stylist dashboard"}
             </span>
+            {profile?.email && (
+              <span style={{ fontSize: 10, fontFamily: "var(--sans)", color: "var(--ink)", opacity: 0.65 }} title="Signed in as">
+                {profile.email}
+              </span>
+            )}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
           {userId && (
-            <Link href={`/store/${userId}`} target="_blank" className="jk-eyebrow" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <Link href={`/store/${userId}`} target="_blank" className="jk-eyebrow" style={{ color: "var(--ink)", opacity: 0.85, textDecoration: "underline", textUnderlineOffset: 3 }}>
               My store
             </Link>
           )}
           <button
             type="button"
-            onClick={() => setShowSettings(true)}
+            onClick={() => { setActiveTab("account"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
             style={{
               display: "flex", alignItems: "center", gap: 6,
               background: "none", border: "1px solid var(--mist)",
@@ -477,6 +505,10 @@ export default function CreatorDashboard({ role }: { role: Role }) {
         />
       </div>
       <style jsx global>{`
+        /* Darker muted-text tone for this page only — the shared --stone
+           default (#7a7771) reads too faint against the cream background,
+           but other pages using JKStyles keep the lighter default. */
+        .jk-dash-dark { --stone: #4f4d4a; }
         /* Desktop wrapper just reserves the 220px column; on small screens
            the wrapper collapses to zero so the slim icon rail (rendered by
            DashboardSidebar itself, position:fixed) takes over. */
@@ -522,7 +554,7 @@ export default function CreatorDashboard({ role }: { role: Role }) {
               <p className="jk-copy" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
                 {profile.creator_status === "rejected"
                   ? "Your store needs a few changes before going live. Update your profile, polish your covers, then we'll re-review."
-                  : <>Your store goes live to shoppers <em style={{ fontStyle: "italic" }}>after</em> an admin review. Keep adding bundles and items — they'll publish the moment we approve you.</>}
+                  : <>Your store goes live to shoppers <em style={{ fontStyle: "italic" }}>after</em> an admin review. Keep adding bundles and items — they&rsquo;ll publish the moment we approve you.</>}
               </p>
             </div>
             {userId && (
@@ -624,7 +656,7 @@ export default function CreatorDashboard({ role }: { role: Role }) {
             <div className="jk-eyebrow" style={{ marginBottom: 6 }}>Store branding &amp; cover</div>
             <h3 className="jk-display jk-h3" style={{ fontStyle: "italic", marginBottom: 10 }}>Your storefront face.</h3>
             <p className="jk-copy" style={{ marginBottom: 18 }}>Banner (image, video or GIF) + logo + social + primary category.</p>
-            <button type="button" className="jk-btn" onClick={() => setShowSettings(true)}>Open branding settings →</button>
+            {userId && <BrandingSettingsForm userId={userId} brandName={displayName} />}
           </section>
         )}
 
@@ -637,11 +669,34 @@ export default function CreatorDashboard({ role }: { role: Role }) {
         )}
 
         {activeTab === "account" && (
-          <section style={{ marginBottom: 24, padding: "20px 22px", border: "1px solid var(--mist)", background: "var(--cream)" }}>
-            <div className="jk-eyebrow" style={{ marginBottom: 6 }}>Account &amp; security</div>
-            <h3 className="jk-display jk-h3" style={{ fontStyle: "italic", marginBottom: 10 }}>Sign-in &amp; password.</h3>
-            <p className="jk-copy" style={{ marginBottom: 18 }}>Change password, reset link, sign out.</p>
-            <button type="button" className="jk-btn" onClick={() => setShowSettings(true)}>Open account settings →</button>
+          <section style={{ marginBottom: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+            <div style={{ padding: "20px 22px", border: "1px solid var(--mist)", background: "var(--cream)" }}>
+              <div className="jk-eyebrow" style={{ marginBottom: 6 }}>Contact</div>
+              <h3 className="jk-display jk-h3" style={{ fontStyle: "italic", marginBottom: 10 }}>Phone number.</h3>
+              <label className="jk-field" style={{ maxWidth: 320, marginBottom: 14 }}>
+                <span className="jk-label">Phone number</span>
+                <input type="tel" className="jk-input" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" />
+              </label>
+              {phoneToast && (
+                <div style={{ marginBottom: 14, padding: "8px 12px", background: "var(--ink)", color: "var(--cream)", fontSize: 11, letterSpacing: "0.1em" }}>
+                  {phoneToast}
+                </div>
+              )}
+              <button type="button" className="jk-btn-ghost" onClick={handleSavePhone} disabled={phoneBusy}>
+                {phoneBusy ? "Saving…" : "Save phone number"}
+              </button>
+
+              {userId && (
+                <MobileVerification
+                  userId={userId}
+                  phone={phone}
+                  verifiedPhone={profile?.verified_phone ?? null}
+                  onVerified={(v) => setProfile((p) => p ? { ...p, verified_phone: v } : p)}
+                />
+              )}
+            </div>
+
+            <AccountSecurityPanel email={profile?.email ?? null} />
           </section>
         )}
 
